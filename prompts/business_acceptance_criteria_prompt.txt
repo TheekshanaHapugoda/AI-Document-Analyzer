@@ -1,0 +1,2 @@
+For the key features mentioned in the document, generate Acceptance Criteria.
+Use the Given/When/Then format if applicable, or clear checklist items that define when a feature is considered "done".

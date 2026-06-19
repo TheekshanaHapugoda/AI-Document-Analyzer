@@ -1,0 +1,2 @@
+Based on the document's content, generate a list of agile User Stories.
+Use the standard format: "As a [type of user], I want [some goal] so that [some reason]."

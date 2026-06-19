@@ -1,0 +1,3 @@
+Extract all functional requirements from the document.
+A functional requirement defines a system or its component. It describes what the system should do.
+Present them in a clear, numbered list.

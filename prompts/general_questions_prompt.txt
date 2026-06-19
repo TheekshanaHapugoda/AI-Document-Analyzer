@@ -1,0 +1,2 @@
+Generate 5-7 insightful questions that can be answered by reading the provided document.
+These questions should test the reader's understanding of the main concepts.

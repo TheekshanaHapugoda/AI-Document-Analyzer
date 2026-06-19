@@ -1,0 +1,3 @@
+Identify key terms, acronyms, or jargon used in the document.
+Create a glossary with clear, simple definitions for each term based on its context in the document.
+Format as a list of "Term: Definition".

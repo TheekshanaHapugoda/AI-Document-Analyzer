@@ -1,0 +1,2 @@
+Explain the core concepts of this document as if you were explaining it to a high school student.
+Use simple language, analogies if helpful, and avoid overly technical jargon.

@@ -1,0 +1,2 @@
+Extract the most critical key points from the provided document.
+Present them as a bulleted list. Keep each point clear and concise.

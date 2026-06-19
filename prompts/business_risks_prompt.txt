@@ -1,0 +1,2 @@
+Identify any potential business, technical, or project risks mentioned or implied in the document.
+Provide a brief explanation for each risk and suggest a high-level mitigation strategy if possible.

@@ -1,0 +1,3 @@
+Create a business glossary from the document.
+Focus on business domain terminology, specific metrics, or industry-specific jargon.
+Format as a list of "Term: Definition".
