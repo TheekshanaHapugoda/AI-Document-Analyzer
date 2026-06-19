@@ -1,2 +1,2 @@
-Generate 5-7 insightful questions that can be answered by reading the provided document.
-These questions should test the reader's understanding of the main concepts.
+Generate 5-7 insightful questions along with their answers based on the provided document.
+Format the output clearly as a Q&A list. For each question, provide a clear and concise answer derived from the document content.

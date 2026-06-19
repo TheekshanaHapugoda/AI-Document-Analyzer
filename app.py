@@ -23,9 +23,9 @@ from ui.sidebar import render_sidebar
 # Page configuration
 st.set_page_config(page_title="AI Document Analyzer", page_icon="📄", layout="wide")
 
-def initialize_clients():
+def initialize_clients(model_id=None):
     try:
-        llm_client = GeminiService()
+        llm_client = GeminiService(model_id=model_id)
         return llm_client
     except Exception as e:
         st.error(f"Initialization Error: {e}")
@@ -42,7 +42,7 @@ def main():
     if api_key_missing:
         st.warning("⚠️ Please set your GEMINI_API_KEY in the `.env` file to perform analysis. You can explore the UI in the meantime!")
         
-    analysis_mode, selected_features = render_sidebar()
+    analysis_mode, selected_features, selected_model = render_sidebar()
     
     uploaded_file = st.file_uploader("Upload a PDF document", type=["pdf"])
     
@@ -52,7 +52,8 @@ def main():
                 st.error("Cannot analyze document: Gemini API Key is missing. Please add it to your .env file.")
                 st.stop()
                 
-            llm_client = initialize_clients()
+            llm_client = initialize_clients(model_id=selected_model)
+
             
             # Initialize Generators/Analyzers
             summary_gen = SummaryGenerator(llm_client)
@@ -92,7 +93,7 @@ def main():
                             display_result("Glossary", res)
                         elif feature == "general_questions":
                             res = general_analyzer.generate_questions(document_text)
-                            display_result("Generated Questions", res)
+                            display_result("Questions & Answers", res)
                         elif feature == "general_explanation":
                             res = general_analyzer.explain_simply(document_text)
                             display_result("Simplified Explanation", res)

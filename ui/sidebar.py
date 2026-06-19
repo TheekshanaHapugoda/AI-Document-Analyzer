@@ -3,6 +3,19 @@ import streamlit as st
 def render_sidebar():
     st.sidebar.title("Configuration")
     
+    # Model Selection dropdown
+    selected_model = st.sidebar.selectbox(
+        "Gemini Model",
+        options=[
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
+            "gemini-3.5-flash"
+        ],
+        index=0,
+        help="Select which Gemini model to use. If a model is experiencing high demand (503), try switching to another model like gemini-2.0-flash."
+    )
+    
     analysis_mode = st.sidebar.radio(
         "Select Analysis Mode",
         ["General Document", "Business Document"]
@@ -18,7 +31,7 @@ def render_sidebar():
             selected_features.append("general_key_points")
         if st.sidebar.checkbox("Glossary Generation"):
             selected_features.append("general_glossary")
-        if st.sidebar.checkbox("Question Generation"):
+        if st.sidebar.checkbox("Questions & Answers"):
             selected_features.append("general_questions")
         if st.sidebar.checkbox("Simplified Explanation"):
             selected_features.append("general_explanation")
@@ -40,4 +53,5 @@ def render_sidebar():
         if st.sidebar.checkbox("Business Glossary"):
             selected_features.append("business_glossary")
             
-    return analysis_mode, selected_features
+    return analysis_mode, selected_features, selected_model
+
