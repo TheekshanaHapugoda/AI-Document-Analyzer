@@ -25,9 +25,19 @@ class GeminiService:
     
     def generate_content(self, prompt: str, document_text: str = None) -> str:
         """Generates content using the Gemini model with a retry mechanism and response validation."""
-        full_prompt = prompt
+        
+        grounding_instruction = (
+            "You are analyzing the provided document.\n\n"
+            "Rules:\n"
+            "1. Use ONLY information available in the document.\n"
+            "2. Do not create requirements that are not explicitly mentioned.\n"
+            "3. If information is missing, state \"Not specified in the document\".\n"
+            "4. Do not assume industry standards unless requested.\n\n"
+        )
+        
+        full_prompt = grounding_instruction + prompt
         if document_text:
-            full_prompt = f"Document Content:\n{document_text}\n\nTask:\n{prompt}"
+            full_prompt = f"Document Content:\n{document_text}\n\nTask:\n{full_prompt}"
             
         max_retries = 3
         backoff_seconds = 2
@@ -37,6 +47,7 @@ class GeminiService:
                 response = self.client.models.generate_content(
                     model=self.model_id,
                     contents=full_prompt,
+                    config=genai.types.GenerateContentConfig(temperature=0.2),
                 )
                 
                 # Validate empty or null response

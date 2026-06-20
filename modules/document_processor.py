@@ -1,43 +1,32 @@
 import io
 from pypdf import PdfReader
+import docx
 
-def extract_text_from_pdf(file_stream: io.BytesIO) -> str:
-    """Extracts text from a given PDF file stream using PyPDF."""
+def get_document_info(file_stream: io.BytesIO, filename: str) -> dict:
+    """Extracts text and metrics from a PDF or DOCX file stream."""
     try:
-        reader = PdfReader(file_stream)
         text = ""
-        for page in reader.pages:
-            page_text = page.extract_text()
-            if page_text:
-                text += page_text + "\n"
-        cleaned_text = text.strip()
-        if not cleaned_text:
-            raise ValueError(
-                "The uploaded PDF contains no extractable text. "
-                "It might be empty, password-protected, or scanned/image-only without an OCR text layer."
-            )
-        return cleaned_text
-    except ValueError:
-        raise
-    except Exception as e:
-        raise Exception(f"Error processing PDF: {str(e)}")
-
-def get_pdf_info(file_stream: io.BytesIO) -> dict:
-    """Extracts text and metrics (page count, char count, word count) from a PDF file stream."""
-    try:
-        reader = PdfReader(file_stream)
-        num_pages = len(reader.pages)
-        text = ""
-        for page in reader.pages:
-            page_text = page.extract_text()
-            if page_text:
-                text += page_text + "\n"
+        num_pages = 0
         
+        if filename.lower().endswith('.pdf'):
+            reader = PdfReader(file_stream)
+            num_pages = len(reader.pages)
+            for page in reader.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    text += page_text + "\n"
+        elif filename.lower().endswith('.docx'):
+            doc = docx.Document(file_stream)
+            text = "\n".join([para.text for para in doc.paragraphs])
+            num_pages = "N/A" # DOCX doesn't provide exact page count via python-docx
+        else:
+            raise ValueError("Unsupported file format. Please upload a PDF or DOCX file.")
+            
         cleaned_text = text.strip()
         if not cleaned_text:
             raise ValueError(
-                "The uploaded PDF contains no extractable text. "
-                "It might be empty, password-protected, or scanned/image-only without an OCR text layer."
+                "The uploaded document contains no extractable text. "
+                "It might be empty, password-protected, or image-only."
             )
             
         return {
@@ -49,5 +38,5 @@ def get_pdf_info(file_stream: io.BytesIO) -> dict:
     except ValueError:
         raise
     except Exception as e:
-        raise Exception(f"Error processing PDF: {str(e)}")
+        raise Exception(f"Error processing document: {str(e)}")
 

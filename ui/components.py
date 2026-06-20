@@ -132,3 +132,41 @@ def display_result(title: str, content: str):
     if 'analysis_results' not in st.session_state:
         st.session_state.analysis_results = {}
     st.session_state.analysis_results[title] = content
+
+def display_workflow_indicator(current_step: int):
+    steps = ["Upload Document", "Select Analysis", "AI Processing", "Download Reports"]
+    
+    html = '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; background: #111A3E; padding: 20px 30px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.2);">'
+    
+    for i, step in enumerate(steps):
+        step_num = i + 1
+        
+        if step_num < current_step:
+            # Completed
+            color = "#10B981"
+            icon = "✓"
+            text_color = "#E2E8F0"
+        elif step_num == current_step:
+            # Active
+            color = "#10B981"
+            icon = "●"
+            text_color = "#10B981"
+        else:
+            # Pending
+            color = "#475569"
+            icon = "○"
+            text_color = "#64748B"
+            
+        html += f'''
+            <div style="display: flex; align-items: center; flex: 1; justify-content: center; min-width: 120px;">
+                <div style="color: {color}; font-size: 1.2rem; font-weight: bold; margin-right: 8px;">{icon}</div>
+                <div style="color: {text_color}; font-weight: {'bold' if step_num == current_step else 'normal'}; font-size: 0.95rem;">{step}</div>
+            </div>
+        '''
+        
+        if i < len(steps) - 1:
+            line_color = "#10B981" if step_num < current_step else "#334155"
+            html += f'<div style="height: 3px; flex: 1; background-color: {line_color}; margin: 0 15px; border-radius: 2px;"></div>'
+            
+    html += '</div>'
+    return html

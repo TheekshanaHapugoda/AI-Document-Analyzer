@@ -29,6 +29,7 @@ def render_sidebar():
     analysis_mode = st.sidebar.radio(
         "Select Document Type",
         ["General Document", "Business Document"],
+        key="analysis_mode_radio",
         label_visibility="collapsed"
     )
     
@@ -38,32 +39,32 @@ def render_sidebar():
     
     if analysis_mode == "General Document":
         st.sidebar.markdown("<h4 style='color: #94A3B8;'>General Features</h4>", unsafe_allow_html=True)
-        if st.sidebar.checkbox("Document Summary", value=True):
+        if st.sidebar.checkbox("Document Summary", key="cb_general_summary", value=True):
             selected_features.append("general_summary")
-        if st.sidebar.checkbox("Key Points Extraction"):
+        if st.sidebar.checkbox("Key Points Extraction", key="cb_general_key_points"):
             selected_features.append("general_key_points")
-        if st.sidebar.checkbox("Glossary Generation"):
+        if st.sidebar.checkbox("Glossary Generation", key="cb_general_glossary"):
             selected_features.append("general_glossary")
-        if st.sidebar.checkbox("Questions & Answers"):
+        if st.sidebar.checkbox("Questions & Answers", key="cb_general_questions"):
             selected_features.append("general_questions")
-        if st.sidebar.checkbox("Simplified Explanation"):
+        if st.sidebar.checkbox("Simplified Explanation", key="cb_general_explanation"):
             selected_features.append("general_explanation")
             
     elif analysis_mode == "Business Document":
         st.sidebar.markdown("<h4 style='color: #94A3B8;'>Business Features</h4>", unsafe_allow_html=True)
-        if st.sidebar.checkbox("Business Summary", value=True):
+        if st.sidebar.checkbox("Business Summary", key="cb_business_summary", value=True):
             selected_features.append("business_summary")
-        if st.sidebar.checkbox("Functional Requirements"):
+        if st.sidebar.checkbox("Functional Requirements", key="cb_business_functional_reqs"):
             selected_features.append("business_functional_reqs")
-        if st.sidebar.checkbox("Non-functional Requirements"):
+        if st.sidebar.checkbox("Non-functional Requirements", key="cb_business_non_functional_reqs"):
             selected_features.append("business_non_functional_reqs")
-        if st.sidebar.checkbox("User Stories"):
+        if st.sidebar.checkbox("User Stories", key="cb_business_user_stories"):
             selected_features.append("business_user_stories")
-        if st.sidebar.checkbox("Acceptance Criteria"):
+        if st.sidebar.checkbox("Acceptance Criteria", key="cb_business_acceptance_criteria"):
             selected_features.append("business_acceptance_criteria")
-        if st.sidebar.checkbox("Risk Identification"):
+        if st.sidebar.checkbox("Risk Identification", key="cb_business_risks"):
             selected_features.append("business_risks")
-        if st.sidebar.checkbox("Business Glossary"):
+        if st.sidebar.checkbox("Business Glossary", key="cb_business_glossary"):
             selected_features.append("business_glossary")
             
     st.sidebar.markdown("---")

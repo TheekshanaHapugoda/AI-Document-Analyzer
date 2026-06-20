@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 # Core configurations and modules
 from config.config import Config
-from modules.document_processor import extract_text_from_pdf, get_pdf_info
+from modules.document_processor import get_document_info
 from modules.gemini_service import GeminiService
 
 # Feature modules
@@ -18,7 +18,7 @@ from modules.business_analysis.acceptance_generator import AcceptanceCriteriaGen
 from modules.business_analysis.risk_analyzer import RiskAnalyzer
 
 # UI components
-from ui.components import render_layout, display_topic_header, display_result
+from ui.components import render_layout, display_topic_header, display_result, display_workflow_indicator
 from ui.sidebar import render_sidebar
 from modules.report_generator import ReportGenerator
 from modules.history_manager import HistoryManager
@@ -40,6 +40,17 @@ def main():
     
     render_layout()
     
+    workflow_placeholder = st.empty()
+    
+    # Determine initial workflow step
+    current_step = 1
+    if "analysis_results" in st.session_state and st.session_state.analysis_results:
+        current_step = 4
+    elif "current_file" in st.session_state and st.session_state.current_file:
+        current_step = 2
+        
+    workflow_placeholder.markdown(display_workflow_indicator(current_step), unsafe_allow_html=True)
+    
     api_key_missing = not Config.GEMINI_API_KEY or Config.GEMINI_API_KEY == "your_gemini_api_key_here"
     
     if api_key_missing:
@@ -56,44 +67,45 @@ def main():
             st.session_state.analysis_results = data.get("results", {})
             st.success(f"✅ Loaded past analysis for: {data.get('document_name')}")
             
-    uploaded_file = st.file_uploader("Upload a PDF document", type=["pdf"])
+    uploaded_file = st.file_uploader("Upload a document (PDF or DOCX)", type=["pdf", "docx"])
     
     if uploaded_file is not None:
         # Parse PDF metrics using session state to prevent reprocessing on every interaction
         if "current_file" not in st.session_state or st.session_state.current_file != uploaded_file.name:
-            with st.spinner("Parsing PDF and extracting metadata..."):
+            with st.spinner("Parsing Document and extracting metadata..."):
                 try:
-                    st.session_state.pdf_info = get_pdf_info(uploaded_file)
+                    st.session_state.doc_info = get_document_info(uploaded_file, uploaded_file.name)
                     st.session_state.current_file = uploaded_file.name
                 except Exception as e:
-                    st.error(f"❌ Failed to process PDF: {e}")
+                    st.error(f"❌ Failed to process document: {e}")
                     st.stop()
         
-        pdf_info = st.session_state.pdf_info
+        doc_info = st.session_state.doc_info
         
         # Display document statistics
         display_topic_header("📊 Document Information")
         col1, col2, col3 = st.columns(3)
-        col1.metric("Pages", pdf_info["page_count"])
-        col2.metric("Words", f"{pdf_info['word_count']:,}")
-        col3.metric("Characters", f"{pdf_info['char_count']:,}")
+        col1.metric("Pages", doc_info["page_count"])
+        col2.metric("Words", f"{doc_info['word_count']:,}")
+        col3.metric("Characters", f"{doc_info['char_count']:,}")
         
         MAX_SAFE_CHARS = 150000
-        document_text = pdf_info["text"]
+        document_text = doc_info["text"]
         
         # Warn and truncate if file exceeds safety thresholds
-        if pdf_info["char_count"] > MAX_SAFE_CHARS:
+        if doc_info["char_count"] > MAX_SAFE_CHARS:
             st.warning(
-                f"⚠️ **Large Document Warning**: This document contains {pdf_info['char_count']:,} characters, "
+                f"⚠️ **Large Document Warning**: This document contains {doc_info['char_count']:,} characters, "
                 f"which exceeds our optimal context threshold of {MAX_SAFE_CHARS:,} characters. "
                 f"To ensure reliable API processing and avoid token rate limits, we will analyze the "
                 f"first {MAX_SAFE_CHARS:,} characters (~{MAX_SAFE_CHARS // 5:,} words) of the document."
             )
-            document_text = pdf_info["text"][:MAX_SAFE_CHARS]
+            document_text = doc_info["text"][:MAX_SAFE_CHARS]
         else:
-            st.success("📄 PDF successfully loaded and validated.")
+            st.success("📄 Document successfully loaded and validated.")
             
         if st.button("Analyze Document", type="primary"):
+            workflow_placeholder.markdown(display_workflow_indicator(3), unsafe_allow_html=True)
             analyzed_now = True
             st.session_state.analysis_results = {} # Reset results for new run
             if api_key_missing:
@@ -189,6 +201,8 @@ def main():
                     
                     # Add a delay between API calls to prevent hitting Gemini rate limits
                     time.sleep(6)
+            
+            workflow_placeholder.markdown(display_workflow_indicator(4), unsafe_allow_html=True)
             
             # Save the results to history after a successful run
             if st.session_state.get('analysis_results'):
