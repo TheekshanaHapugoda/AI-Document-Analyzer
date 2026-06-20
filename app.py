@@ -1,10 +1,11 @@
 import streamlit as st
 import os
+import time
 from dotenv import load_dotenv
 
 # Core configurations and modules
 from config.config import Config
-from modules.document_processor import extract_text_from_pdf
+from modules.document_processor import extract_text_from_pdf, get_pdf_info
 from modules.gemini_service import GeminiService
 
 # Feature modules
@@ -17,11 +18,13 @@ from modules.business_analysis.acceptance_generator import AcceptanceCriteriaGen
 from modules.business_analysis.risk_analyzer import RiskAnalyzer
 
 # UI components
-from ui.components import render_header, display_result
+from ui.components import render_layout, display_topic_header, display_result
 from ui.sidebar import render_sidebar
+from modules.report_generator import ReportGenerator
+from modules.history_manager import HistoryManager
 
 # Page configuration
-st.set_page_config(page_title="AI Document Analyzer", page_icon="📄", layout="wide")
+st.set_page_config(page_title="AI Document Analyzer", page_icon="📄", layout="wide", initial_sidebar_state="expanded")
 
 def initialize_clients(model_id=None):
     try:
@@ -35,25 +38,69 @@ def main():
     # Load env vars safely
     load_dotenv()
     
-    render_header()
+    render_layout()
     
     api_key_missing = not Config.GEMINI_API_KEY or Config.GEMINI_API_KEY == "your_gemini_api_key_here"
     
     if api_key_missing:
         st.warning("⚠️ Please set your GEMINI_API_KEY in the `.env` file to perform analysis. You can explore the UI in the meantime!")
         
-    analysis_mode, selected_features, selected_model = render_sidebar()
+    analysis_mode, selected_features, selected_model, load_history_clicked, selected_history_file = render_sidebar()
     
+    analyzed_now = False
+    
+    if load_history_clicked and selected_history_file:
+        hm = HistoryManager()
+        data = hm.load_analysis(selected_history_file)
+        if data:
+            st.session_state.analysis_results = data.get("results", {})
+            st.success(f"✅ Loaded past analysis for: {data.get('document_name')}")
+            
     uploaded_file = st.file_uploader("Upload a PDF document", type=["pdf"])
     
     if uploaded_file is not None:
+        # Parse PDF metrics using session state to prevent reprocessing on every interaction
+        if "current_file" not in st.session_state or st.session_state.current_file != uploaded_file.name:
+            with st.spinner("Parsing PDF and extracting metadata..."):
+                try:
+                    st.session_state.pdf_info = get_pdf_info(uploaded_file)
+                    st.session_state.current_file = uploaded_file.name
+                except Exception as e:
+                    st.error(f"❌ Failed to process PDF: {e}")
+                    st.stop()
+        
+        pdf_info = st.session_state.pdf_info
+        
+        # Display document statistics
+        display_topic_header("📊 Document Information")
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Pages", pdf_info["page_count"])
+        col2.metric("Words", f"{pdf_info['word_count']:,}")
+        col3.metric("Characters", f"{pdf_info['char_count']:,}")
+        
+        MAX_SAFE_CHARS = 150000
+        document_text = pdf_info["text"]
+        
+        # Warn and truncate if file exceeds safety thresholds
+        if pdf_info["char_count"] > MAX_SAFE_CHARS:
+            st.warning(
+                f"⚠️ **Large Document Warning**: This document contains {pdf_info['char_count']:,} characters, "
+                f"which exceeds our optimal context threshold of {MAX_SAFE_CHARS:,} characters. "
+                f"To ensure reliable API processing and avoid token rate limits, we will analyze the "
+                f"first {MAX_SAFE_CHARS:,} characters (~{MAX_SAFE_CHARS // 5:,} words) of the document."
+            )
+            document_text = pdf_info["text"][:MAX_SAFE_CHARS]
+        else:
+            st.success("📄 PDF successfully loaded and validated.")
+            
         if st.button("Analyze Document", type="primary"):
+            analyzed_now = True
+            st.session_state.analysis_results = {} # Reset results for new run
             if api_key_missing:
                 st.error("Cannot analyze document: Gemini API Key is missing. Please add it to your .env file.")
                 st.stop()
                 
             llm_client = initialize_clients(model_id=selected_model)
-
             
             # Initialize Generators/Analyzers
             summary_gen = SummaryGenerator(llm_client)
@@ -63,24 +110,16 @@ def main():
             user_story_gen = UserStoryGenerator(llm_client)
             acceptance_gen = AcceptanceCriteriaGenerator(llm_client)
             risk_analyzer = RiskAnalyzer(llm_client)
-
-            with st.spinner("Processing PDF..."):
-                try:
-                    document_text = extract_text_from_pdf(uploaded_file)
-                    st.success("PDF successfully processed!")
-                except Exception as e:
-                    st.error(f"Failed to process PDF: {e}")
-                    st.stop()
             
             if not selected_features:
                 st.warning("Please select at least one analysis feature from the sidebar.")
                 st.stop()
                 
-            st.markdown("---")
-            st.subheader("Analysis Results")
+            display_topic_header("🚀 Analysis Results")
             
-            with st.spinner("Generating insights..."):
-                for feature in selected_features:
+            for feature in selected_features:
+                feature_name = feature.replace('_', ' ').title()
+                with st.spinner(f"Generating {feature_name}..."):
                     try:
                         if feature == "general_summary":
                             res = summary_gen.generate_general_summary(document_text)
@@ -121,7 +160,72 @@ def main():
                             display_result("Business Terminology Glossary", res)
                             
                     except Exception as e:
-                        st.error(f"Error executing feature '{feature}': {e}")
+                        err_msg = str(e)
+                        # Friendly formatted error messages with troubleshooting advice
+                        if any(msg in err_msg.upper() for msg in ["503", "UNAVAILABLE", "OVERLOADED", "HIGH DEMAND"]):
+                            st.error(
+                                f"❌ **Failed to generate {feature_name}**\n\n"
+                                f"**Reason**: The Gemini API service is currently overloaded. "
+                                f"Please try running the analysis again in a few moments, or switch to a different "
+                                f"model (like `gemini-2.0-flash`) in the left configuration panel."
+                            )
+                        elif any(msg in err_msg.upper() for msg in ["429", "RESOURCE_EXHAUSTED", "LIMIT"]):
+                            st.error(
+                                f"❌ **Failed to generate {feature_name}**\n\n"
+                                f"**Reason**: API rate limit or quota exceeded. "
+                                f"Please wait a minute before retrying, or switch to another model."
+                            )
+                        elif any(msg in err_msg.upper() for msg in ["400", "APIKEY", "KEY", "INVALID"]):
+                            st.error(
+                                f"❌ **Failed to generate {feature_name}**\n\n"
+                                f"**Reason**: Invalid Gemini API Key or authentication error. "
+                                f"Please double-check your API key credentials in the `.env` file."
+                            )
+                        else:
+                            st.error(
+                                f"❌ **Failed to generate {feature_name}**\n\n"
+                                f"**Details**: {err_msg}"
+                            )
+                    
+                    # Add a delay between API calls to prevent hitting Gemini rate limits
+                    time.sleep(6)
+            
+            # Save the results to history after a successful run
+            if st.session_state.get('analysis_results'):
+                hm = HistoryManager()
+                hm.save_analysis(uploaded_file.name, st.session_state.analysis_results)
+                
+    if st.session_state.get('analysis_results'):
+        if not analyzed_now:
+            display_topic_header("🚀 Analysis Results")
+            for title, content in st.session_state.analysis_results.items():
+                display_result(title, content)
+                
+        st.markdown("<br>", unsafe_allow_html=True)
+        display_topic_header("📥 Download Reports")
+        st.markdown("Your document analysis is complete! Download the full report in your preferred format below.")
+        
+        col1, col2 = st.columns(2)
+        
+        with st.spinner("Preparing DOCX report..."):
+            docx_bytes = ReportGenerator.generate_docx(st.session_state.analysis_results)
+            col1.download_button(
+                label="📄 Download as DOCX",
+                data=docx_bytes,
+                file_name="AI_Document_Analysis.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                use_container_width=True
+            )
+            
+        with st.spinner("Preparing PDF report..."):
+            pdf_bytes = bytes(ReportGenerator.generate_pdf(st.session_state.analysis_results))
+            col2.download_button(
+                label="📕 Download as PDF",
+                data=pdf_bytes,
+                file_name="AI_Document_Analysis.pdf",
+                mime="application/pdf",
+                use_container_width=True
+            )
 
 if __name__ == "__main__":
     main()

@@ -24,7 +24,7 @@ class GeminiService:
         return self.generate_content(prompt_text, document_text)
     
     def generate_content(self, prompt: str, document_text: str = None) -> str:
-        """Generates content using the Gemini model with a retry mechanism for transient errors."""
+        """Generates content using the Gemini model with a retry mechanism and response validation."""
         full_prompt = prompt
         if document_text:
             full_prompt = f"Document Content:\n{document_text}\n\nTask:\n{prompt}"
@@ -38,8 +38,34 @@ class GeminiService:
                     model=self.model_id,
                     contents=full_prompt,
                 )
-                return response.text
+                
+                # Validate empty or null response
+                if not response or not response.text or not response.text.strip():
+                    raise ValueError(
+                        "The model returned an empty response. This might be due to safety filters, context blocks, or generation limits."
+                    )
+                
+                text_content = response.text.strip()
+                
+                # Validate safety refusal signals
+                refusal_keywords = [
+                    "I cannot fulfill this request", 
+                    "As an AI, I am unable", 
+                    "Against my safety guidelines", 
+                    "I cannot process this content"
+                ]
+                if any(keyword.lower() in text_content.lower() for keyword in refusal_keywords):
+                    raise ValueError(
+                        "The model refused to process the request due to content/safety restrictions."
+                    )
+                    
+                return text_content
+                
             except Exception as e:
+                # If it's a ValueError (validation error), raise it directly
+                if isinstance(e, ValueError):
+                    raise e
+                    
                 err_msg = str(e)
                 # Check if error is transient (e.g. 503 Service Unavailable, 429 Rate Limit/Quota, High Demand)
                 is_transient = any(
